@@ -1,0 +1,246 @@
+// 0. Realizar la importación del json en una colección llamada “movies”.
+
+// 1. Analizar con find la colección. 
+db.movies.find()
+
+// 2. Contar cuántos documentos (películas) tiene cargado.
+db.movies.find().count()
+
+//3. Insertar una película. *
+ var nueva_pelicula = { "title": "Película", "year": 2000} 
+ db.movies.insertOne( nueva_pelicula ) 
+
+ //4. Borrar la película insertada en el punto anterior (en el 3).
+ var nueva_pelicula = { "title": "Película", "year": 2000} 
+ db.movies.deleteOne( nueva_pelicula ) 
+ 
+ //5. Contar cuantas películas tienen actores (cast) que se llaman “and”. Estos nombres de actores están por ERROR.
+ var actor = { cast: "and"}
+ db.movies.find(actor).count()
+ 
+//6. Actualizar los documentos cuyo actor (cast) tenga por error el valor “and” como si realmente fuera un actor. Para
+//ello, se debe sacar únicamente ese valor del array cast. Por lo tanto, no se debe eliminar ni el documento (película) ni
+//su array cast con el resto de actores. * CREO QUE CON PULL ESTA BIEN PERO TB SE PUEDE HACER CON $UNSET
+ var query= { } 
+ var operacion= { $pull: { "cast": "and" } } 
+ db.movies.updateMany(query,operacion) 
+
+//7. Contar cuantos documentos (películas) tienen el array ‘cast’ vacío. 
+var query = { "cast": [] } 
+db.movies.find( query ).count() 
+
+//8. Actualizar TODOS los documentos (películas) que tengan el array cast vacío, añadiendo un nuevo elemento dentro del array 
+//con valor Undefined. Cuidado! El tipo de cast debe seguir siendo un array. El array debe ser así -> [ "Undefined" ].
+var query = {"cast": [] } 
+var operacion = { $set: { "cast": ["Undefined"] } } 
+db.movies.updateMany(query,operacion) 
+
+//9. Contar cuantos documentos (películas) tienen el array genres vacío.
+var query = { "genres": [] } 
+db.movies.find( query ).count()
+
+//10. Actualizar TODOS los documentos (películas) que tengan el array genres vacío, añadiendo un nuevo elemento dentro del array 
+//con valor Undefined. Cuidado! El tipo de genres debe seguir siendo un array. El array debe ser así -> ["Undefined" ].
+var query = {"genres": [] } 
+var operacion = { $set: { "genres": ["Undefined"] } } 
+db.movies.updateMany(query,operacion)
+
+//11. Mostrar el año más reciente / actual que tenemos sobre todas las películas.
+var query1 = {"_id": null, recent_year : { $max: "$year"}}
+var fase1 = {$group: query1}
+var query2 = {"_id" : 0, recent_year : 1}
+var fase2 = {$project : query2}
+var etapas = [fase1, fase2]
+db.movies.aggregate(etapas)
+
+//12. Contar cuántas películas han salido en los últimos 20 años. Debe hacerse desde el último año que se tienen
+//registradas películas en la colección, mostrando el resultado total de esos años. Se debe hacer con el Framework de
+//Agregación.
+
+var query1 = {"_id" : "$year", num_pelis : {$sum : 1 }}
+var fase1 = {$group: query1}
+var fase2 =  {$sort :{"_id": -1}}
+var fase3 = {$limit : 20}
+var query4 = {"_id" : null , "total" : {$sum : "$num_pelis"}}
+var fase4 = {$group: query4}
+var etapas = [fase1, fase2, fase3, fase4]
+db.movies.aggregate(etapas)
+
+   
+//13. Contar cuántas películas han salido en la década de los 60 (del 60 al 69 incluidos). 
+//Se debe hacer con el Framework de Agregación.
+var query1 = { "year" :  { $gte: 1960, $lte: 1969 }} 
+var fase1 = {$match : query1}
+var query2 = {"_id" : null , "total" : {$sum : 1}}
+var fase2 = {$group: query2}
+var etapas = [fase1, fase2]
+db.movies.aggregate(etapas)
+
+//14. Mostrar el año u años con más películas mostrando el número de películas de ese año. Revisar si varios años pueden
+//compartir tener el mayor número de películas.
+var query1 = {"_id" : "$year", num_pelis : {$sum : 1 }}
+var fase1 = {$group: query1}
+var query2 = {"_id" : "$num_pelis", year : {$push: "$_id"}}
+var fase2 = {$group: query2}
+var fase3 =  {$sort :{"_id": -1}}
+var fase4 = {$limit : 1}
+var etapas = [fase1, fase2, fase3, fase4]
+db.movies.aggregate(etapas)
+
+//15. Mostrar el año u años con menos películas mostrando el número de películas de ese año. 
+//Revisar si varios años pueden compartir tener el menor número de películas.
+var query1 = {"_id" : "$year", num_pelis : {$sum : 1 }}
+var fase1 = {$group: query1}
+var query2 = {"_id" : "$num_pelis", year : {$push: "$_id"}}
+var fase2 = {$group: query2}
+var fase3 =  {$sort :{"_id": 1}}
+var fase4 = {$limit : 1}
+var etapas = [fase1, fase2, fase3, fase4]
+db.movies.aggregate(etapas)
+
+//16. Guardar en nueva colección llamada “actors” realizando la fase $unwind por actor. 
+//Después, contar cuantos documentos existen en la nueva colección.
+var fase1 = { $unwind: "$cast" } 
+var query2 = { "_id": 0 } 
+var fase2 = { $project: query2 } 
+var fase3 = { $out: "actors" } 
+var etapas = [ fase1, fase2, fase3 ] 
+db.movies.aggregate( etapas ) 
+db.actors.find().count()
+
+//17. Sobre actors (nueva colección), mostrar la lista con los 5 actores que han participado en más películas mostrando el
+//número de películas en las que ha participado. Importante! Se necesita previamente filtrar para descartar aquellos
+//actores llamados "Undefined". Aclarar que no se eliminan de la colección, sólo que filtramos para que no aparezcan. 
+var query1 = { "cast": { $ne: "Undefined" } }
+var fase1 = {$match : query1}
+var query2 = {"_id" : "$cast" , num_pelis : {$sum : 1}}
+var fase2 = {$group : query2}
+var fase3 = {$sort: {num_pelis: -1}}
+var fase4 = {$limit : 5}
+var etapas = [fase1, fase2, fase3, fase4]
+db.actors.aggregate(etapas)
+
+//18. Sobre actors (nueva colección), agrupar por película y año mostrando las 5 en las que más actores hayan
+//participado, mostrando el número total de actores.
+var query1 = { "cast": { $ne: "Undefined" } }
+var fase1 = {$match : query1}
+var query2 = {"_id" : {"title" : "$title" , "year" : "$year"}, num_actors : {$sum : 1}}
+var fase2 = {$group : query2}
+var fase3 = {$sort: {num_actors: -1}}
+var fase4 = {$limit : 5}
+var etapas = [fase1, fase2, fase3, fase4]
+db.actors.aggregate(etapas)
+
+//19. Sobre actors (nueva colección), mostrar los 5 actores cuya carrera haya sido la más larga. Para ello, 
+//se debe mostrar cuándo comenzó su carrera, cuándo finalizó y cuántos años ha trabajado. ¡Importante! 
+//Se necesita previamente filtrar para descartar aquellos actores llamados "Undefined". 
+//Aclarar que no se eliminan de la colección, sólo que filtramos para que no aparezcan.
+var query1 = { "cast": { $ne: "Undefined" } }
+var fase1 = {$match : query1}
+var query2 = {"_id" : "$cast", "comienzo" : {$min : "$year"}, "final" : {$max : "$year"}}
+var fase2 = {$group : query2}
+var query3 = { "_id": 1, "comienzo": 1, "final": 1, total_años: { $subtract: ["$final", "$comienzo"] }}
+var fase3 = { $project: query3 }
+var fase4 = {$sort: {total_años: -1}}
+var fase5 = {$limit : 5}
+var etapas = [fase1, fase2, fase3, fase4, fase5]
+db.actors.aggregate(etapas)
+
+//20. Sobre actors (nueva colección), Guardar en nueva colección llamada “genres” realizando la fase $unwind por genres.
+//Después, contar cuantos documentos existen en la nueva colección.
+var fase1 = { $unwind: "$genres" } 
+var query2 = { "_id": 0 } 
+var fase2 = { $project: query2 } 
+var fase3 = { $out: "genres" } 
+var etapas = [ fase1, fase2, fase3 ] 
+db.actors.aggregate( etapas ) 
+db.genres.find().count()
+
+//21. Sobre genres (nueva colección), mostrar los 5 documentos agrupados por “Año y Género” que más número de películas diferentes
+//tienen mostrando el número total de películas.
+
+var query1 = {"genres" : {$ne : "Undefined"}}
+var fase1 = {$match: query1}
+var query2 = {"_id" : { "year" : "$year", "genres" : "$genres" }, peliculas : {$addToSet: "$title"}}
+var fase2 = {$group : query2}
+var query3 = {"_id" : 1, total_pelis : {$size: "$peliculas"}}
+var fase3 = {$project : query3}
+var fase4 = {$sort : {total_pelis : -1}}
+var fase5 = {$limit: 5}
+var etapas = [fase1, fase2, fase3, fase4, fase5]
+db.genres.aggregate(etapas)
+
+//22. Sobre genres (nueva colección), mostrar los 5 actores y los géneros en los que han participado con más número de géneros diferentes, 
+//se debe mostrar el número de géneros diferentes que ha interpretado. Importante! Se necesita previamente filtrar para descartar aquellos 
+//actores llamados "Undefined". Aclarar que no se eliminan de la colección, sólo que filtramos para que no aparezcan.
+
+var query1 = {"cast" : {$ne : "Undefined"},"genres" : {$ne : "Undefined"}}
+var fase1 = {$match: query1}
+var query2 = {"_id" : "$cast", "generos" : {$addToSet: "$genres"}}
+var fase2 = {$group : query2}
+var query3 = {"_id" : 1, "generos": 1, numgeneros : {$size: "$generos"}}
+var fase3 = {$project : query3}
+var fase4 = {$sort : {numgeneros : -1}}
+var fase5 = {$limit: 5}
+var etapas = [fase1, fase2, fase3, fase4, fase5]
+db.genres.aggregate(etapas)
+
+
+//23. Sobre genres (nueva colección), mostrar las 5 películas y su año correspondiente en los que más géneros diferentes han sido catalogados, 
+//mostrando esos géneros y el número de géneros que contiene.
+var query1 = {"genres" : {$ne : "Undefined"}}
+var fase1 = {$match: query1}
+var query2 = {"_id" : { "title" : "$title", "year" : "$year" }, "generos" : {$addToSet: "$genres"}}
+var fase2 = {$group : query2}
+var query3 = {"_id" : 1, "generos": 1, numgeneros : {$size: "$generos"}}
+var fase3 = {$project : query3}
+var fase4 = {$sort : {numgeneros : -1}}
+var fase5 = {$limit: 5}
+var etapas = [fase1, fase2, fase3, fase4, fase5]
+db.genres.aggregate(etapas)
+
+
+//24. Encuentra el TOP 5 de las películas que más se han remasterizado a través de los años.
+//Es decir, que tengan el mismo título, pero en años diferentes.
+
+var query1 = {"_id" : "$title",  "años" : {$addToSet: "$year"}}
+var fase1 = {$group: query1}
+var query2 = {"_id" : 1, "años" : 1, "num_años" : {$size: "$años"}}
+var fase2 = {$project: query2}
+var fase3 = {$sort: {"num_años" : -1}}
+var fase4 = {$limit: 5}
+var etapas = [fase1, fase2 fase3, fase4]
+db.movies.aggregate(etapas)
+
+//25. Haz una lista del género más repetido por cada década.
+var query1 = {"genres" : {$ne : "Undefined"}}
+var fase1 = {$match : query1}
+var query2 = { "decada" : {$subtract :["$year", {$mod: ["$year",10]}]}, "genero": "$genres"}// Calcula la decada restandole al año el resto de la division (year/10)
+var fase2 = {$project: query2}
+var fase3 = {$unwind: "$genero"}
+var query4 = {"_id": {"decada": "$decada", "genero" : "$genero"}, gen_por_decada : {$sum: 1}}
+var fase4 = {$group: query4}
+var fase5 = { $sort: { "_id.decada": 1, gen_por_decada: -1 } }
+var query6 = { "_id": "$_id.decada", top_genero: { $first: "$_id.genero" }, veces_repetido: { $first: "$gen_por_decada" }}
+var fase6 = {$group : query6}
+var fase7 = {$sort: { "_id" : 1 }}
+var etapas = [fase1, fase2, fase3, fase4, fase5, fase6, fase7]
+db.movies.aggregate(etapas)
+ 
+//26. Haz una lista de los actores con más películas por década.
+var query1 = {"cast" : {$ne : "Undefined"}}
+var fase1 = {$match : query1}
+var query2 = { "decada" : {$subtract :["$year", {$mod: ["$year",10]}]}, "cast": "$cast"} // Calcula la decada restandole al año el resto de la division (year/10)
+var fase2 = {$project: query2}
+var fase3 = {$unwind: "$cast"}
+var query4 = {"_id": {"decada": "$decada", "cast" : "$cast"}, pelis_por_decada : {$sum: 1}}
+var fase4 = {$group: query4}
+var fase5 = { $sort: { "_id.decada": 1, pelis_por_decada: -1 } }
+var query6 = { "_id": "$_id.decada", top_actor: { $first: "$_id.cast" }, pelis_totales: { $first: "$pelis_por_decada" }}
+var fase6 = {$group : query6}
+var fase7 = {$sort: { "_id" : 1 }}
+var etapas = [fase1, fase2, fase3, fase4, fase5, fase6, fase7]
+db.movies.aggregate(etapas)
+
+
+
